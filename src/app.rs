@@ -17,15 +17,15 @@ use crate::{
     store::WorkspaceStore,
 };
 
-const PAPER: Color32 = Color32::from_rgb(247, 245, 239);
-const CARD: Color32 = Color32::from_rgb(255, 254, 250);
-const INK: Color32 = Color32::from_rgb(31, 48, 39);
-const MUTED: Color32 = Color32::from_rgb(85, 103, 92);
-const LINE: Color32 = Color32::from_rgb(222, 226, 214);
-const FOREST: Color32 = Color32::from_rgb(29, 51, 44);
+const PAPER: Color32 = Color32::from_rgb(253, 253, 250);
+const CARD: Color32 = Color32::WHITE;
+const SIDEBAR: Color32 = Color32::from_rgb(242, 245, 240);
+const INK: Color32 = Color32::from_rgb(35, 43, 38);
+const MUTED: Color32 = Color32::from_rgb(90, 105, 97);
+const LINE: Color32 = Color32::from_rgb(224, 230, 221);
 const TEAL: Color32 = Color32::from_rgb(35, 107, 86);
-const MINT: Color32 = Color32::from_rgb(218, 238, 225);
-const PALE: Color32 = Color32::from_rgb(175, 202, 187);
+const MINT: Color32 = Color32::from_rgb(222, 237, 221);
+const GUTTER: f32 = 51.0;
 const SAVE_DELAY: Duration = Duration::from_millis(450);
 
 pub fn configure(ctx: &Context) {
@@ -38,9 +38,13 @@ pub fn configure(ctx: &Context) {
     style.visuals.faint_bg_color = Color32::TRANSPARENT;
     style.visuals.extreme_bg_color = CARD;
     style.visuals.selection.bg_fill = MINT;
+    style.visuals.widgets.noninteractive.bg_stroke.color = LINE;
     style.visuals.selection.stroke = Stroke::new(1.0_f32, TEAL);
     style.visuals.override_text_color = Some(INK);
-    style.spacing.item_spacing = egui::vec2(9.0, 9.0);
+    style.visuals.widgets.inactive.weak_bg_fill = SIDEBAR;
+    style.visuals.widgets.hovered.weak_bg_fill = MINT;
+    style.visuals.widgets.active.weak_bg_fill = MINT;
+    style.spacing.item_spacing = egui::vec2(8.0, 7.0);
     style.spacing.button_padding = egui::vec2(10.0, 6.0);
     style
         .text_styles
@@ -173,55 +177,42 @@ impl Editor {
 
     fn sidebar(&mut self, ctx: &Context) {
         egui::SidePanel::left("pages")
-            .exact_width(252.0)
-            .resizable(false)
+            .default_width(224.0)
+            .width_range(182.0..=286.0)
             .frame(
                 Frame::new()
-                    .fill(FOREST)
-                    .inner_margin(Margin::symmetric(19, 18)),
+                    .fill(SIDEBAR)
+                    .inner_margin(Margin::symmetric(13, 13)),
             )
             .show(ctx, |ui| {
-                ui.visuals_mut().override_text_color = Some(CARD);
-                ui.visuals_mut().extreme_bg_color = Color32::from_rgb(42, 68, 59);
                 ui.horizontal(|ui| {
-                    Frame::new()
-                        .fill(MINT)
-                        .corner_radius(11)
-                        .inner_margin(Margin::symmetric(11, 7))
-                        .show(ui, |ui| {
-                            ui.label(RichText::new("V").color(FOREST).strong().size(19.0));
-                        });
-                    ui.vertical(|ui| {
-                        ui.label(RichText::new("VitoNotion").size(20.0).strong().color(CARD));
-                        ui.label(RichText::new("Ruang kerja pribadi").size(12.0).color(PALE));
-                    });
+                    let (mark, _) =
+                        ui.allocate_exact_size(egui::vec2(29.0, 29.0), egui::Sense::hover());
+                    ui.painter().rect_filled(mark, 8, TEAL);
+                    ui.painter().text(
+                        mark.center(),
+                        egui::Align2::CENTER_CENTER,
+                        "V",
+                        FontId::proportional(18.0),
+                        CARD,
+                    );
+                    ui.label(RichText::new("VitoNotion").strong().color(INK).size(17.0));
                 });
-                ui.add_space(22.0);
-                if ui
-                    .add_sized(
-                        [ui.available_width(), 39.0],
-                        egui::Button::new(RichText::new("+   Halaman baru").color(FOREST).strong())
-                            .fill(MINT)
-                            .corner_radius(9),
-                    )
-                    .clicked()
-                {
-                    self.new_page();
-                }
-                ui.add_space(6.0);
+                ui.add_space(8.0);
                 ui.add(
                     egui::TextEdit::singleline(&mut self.filter)
-                        .hint_text(RichText::new("Cari halaman…").color(PALE))
-                        .margin(Margin::symmetric(10, 8))
+                        .hint_text("Cari halaman…")
+                        .margin(Margin::symmetric(8, 6))
                         .desired_width(f32::INFINITY),
                 );
-                ui.add_space(14.0);
-                ui.label(RichText::new("HALAMAN").size(11.0).strong().color(PALE));
+                ui.add_space(10.0);
+                ui.label(RichText::new("Halaman").size(12.0).strong().color(MUTED));
                 let query = self.filter.trim().to_lowercase();
                 let mut open = None;
                 egui::ScrollArea::vertical()
-                    .max_height((ui.available_height() - 39.0).max(60.0))
+                    .max_height((ui.available_height() - 83.0).max(40.0))
                     .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 2.0;
                         for page in self.workspace.pages.iter().filter(|page| {
                             query.is_empty()
                                 || page.name().to_lowercase().contains(&query)
@@ -231,17 +222,51 @@ impl Editor {
                                     .any(|block| block.text.to_lowercase().contains(&query))
                         }) {
                             let selected = self.active == Some(page.id);
-                            let button =
-                                egui::Button::new(RichText::new(page.name()).color(if selected {
-                                    FOREST
-                                } else {
-                                    CARD
-                                }))
-                                .min_size(egui::vec2(ui.available_width(), 33.0))
-                                .corner_radius(8)
-                                .fill(if selected { MINT } else { FOREST })
-                                .truncate();
-                            if ui.add(button).clicked() {
+                            let (rect, row) = ui.allocate_exact_size(
+                                egui::vec2(ui.available_width(), 31.0),
+                                egui::Sense::click(),
+                            );
+                            row.widget_info(|| {
+                                egui::WidgetInfo::selected(
+                                    egui::WidgetType::SelectableLabel,
+                                    true,
+                                    selected,
+                                    page.name(),
+                                )
+                            });
+                            if selected || row.hovered() || row.has_focus() {
+                                ui.painter().rect_filled(rect, 6, MINT);
+                            }
+                            if selected {
+                                let x = rect.left() + 2.0;
+                                ui.painter().vline(
+                                    x,
+                                    rect.top() + 7.0..=rect.bottom() - 7.0,
+                                    Stroke::new(2.0_f32, TEAL),
+                                );
+                            }
+                            let icon = egui::Rect::from_center_size(
+                                rect.left_center() + egui::vec2(17.0, 0.0),
+                                egui::vec2(10.0, 13.0),
+                            );
+                            ui.painter().rect_stroke(
+                                icon,
+                                2,
+                                Stroke::new(1.0_f32, MUTED),
+                                egui::StrokeKind::Inside,
+                            );
+                            let mut text = egui::text::LayoutJob::simple(
+                                page.name().to_owned(),
+                                FontId::proportional(14.0),
+                                INK,
+                                rect.width() - 42.0,
+                            );
+                            text.wrap.max_rows = 1;
+                            text.wrap.break_anywhere = true;
+                            let text = ui.painter().layout_job(text);
+                            let pos = rect.left_center() + egui::vec2(32.0, -text.size().y / 2.0);
+                            ui.painter().galley(pos, text, INK);
+                            if row.clicked() {
                                 open = Some(page.id);
                             }
                         }
@@ -250,8 +275,19 @@ impl Editor {
                     self.select(Some(id));
                 }
                 ui.with_layout(Layout::bottom_up(Align::LEFT), |ui| {
-                    ui.label(RichText::new("Penyimpanan lokal").color(PALE).size(12.0))
+                    ui.label(RichText::new("Penyimpanan lokal").color(MUTED).size(12.0))
                         .on_hover_text(self.path.display().to_string());
+                    if ui
+                        .add(
+                            egui::Button::new(RichText::new("+  Halaman baru").color(TEAL))
+                                .min_size(egui::vec2(ui.available_width(), 33.0))
+                                .frame_when_inactive(false),
+                        )
+                        .clicked()
+                    {
+                        self.new_page();
+                    }
+                    ui.separator();
                 });
             });
     }
@@ -260,35 +296,39 @@ impl Editor {
         egui::TopBottomPanel::top("workspace-toolbar")
             .frame(
                 Frame::new()
-                    .fill(CARD)
-                    .inner_margin(Margin::symmetric(22, 11))
-                    .stroke(Stroke::new(1.0_f32, LINE)),
+                    .fill(PAPER)
+                    .inner_margin(Margin::symmetric(17, 8)),
             )
             .show(ctx, |ui| {
-                ui.horizontal(|ui| {
-                    let name = self
-                        .active_index()
-                        .map_or("Ruang kerja", |index| self.workspace.pages[index].name());
-                    ui.add(egui::Label::new(RichText::new(name).strong()).truncate());
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                    ui.spacing_mut().item_spacing.x = 4.0;
+                    ui.menu_button(RichText::new("Cadangan ZIP").color(TEAL), |ui| {
                         if ui.button("Ekspor ZIP").clicked() {
+                            ui.close();
                             self.export();
                         }
                         if ui.button("Impor ZIP").clicked() {
+                            ui.close();
                             self.import();
                         }
-                        if self.save_failed {
-                            if ui.button("Coba simpan lagi").clicked() {
-                                self.save();
-                            }
-                        } else {
-                            let status = if self.dirty_since.is_some() {
-                                "Menyimpan…"
-                            } else {
-                                "Tersimpan"
-                            };
-                            ui.label(RichText::new(status).color(TEAL).size(12.0));
+                    });
+                    if self.save_failed {
+                        if ui.button("Coba simpan lagi").clicked() {
+                            self.save();
                         }
+                    } else {
+                        let status = if self.dirty_since.is_some() {
+                            "Menyimpan…"
+                        } else {
+                            "Tersimpan"
+                        };
+                        ui.label(RichText::new(status).color(MUTED).size(12.0));
+                    }
+                    ui.with_layout(Layout::left_to_right(Align::Center), |ui| {
+                        let name = self
+                            .active_index()
+                            .map_or("Ruang kerja", |index| self.workspace.pages[index].name());
+                        ui.add(egui::Label::new(RichText::new(name).color(MUTED)).truncate());
                     });
                 });
             });
@@ -326,67 +366,77 @@ impl Editor {
 
     fn document(&mut self, ui: &mut Ui, index: usize) {
         let outer = ui.available_width();
-        let width = (outer - 68.0).clamp(320.0, 790.0);
+        let width = (outer - 68.0).clamp(300.0, 744.0);
         ui.horizontal(|ui| {
             ui.add_space(((outer - width) / 2.0 - ui.spacing().item_spacing.x).max(8.0));
             ui.vertical(|ui| {
                 ui.set_width(width);
-                ui.add_space(25.0);
+                ui.add_space(59.0);
                 let page = &mut self.workspace.pages[index];
                 let id = page.id;
-                if let Some(picture) = &page.cover {
-                    show_picture(ui, &mut self.textures, id, picture, width, 170.0);
-                } else {
-                    draw_banner(ui, width);
-                }
-                ui.add_space(4.0);
                 let mut changed = false;
                 ui.horizontal(|ui| {
-                    if ui
-                        .small_button(if page.cover.is_some() {
-                            "Ganti sampul"
-                        } else {
-                            "Tambah sampul"
-                        })
-                        .clicked()
-                        && let Some(result) = pick_picture()
-                    {
-                        match result {
-                            Ok(picture) => {
-                                page.cover = Some(picture);
-                                self.textures.remove(&id);
-                                changed = true;
+                    ui.add_space(GUTTER - ui.spacing().item_spacing.x);
+                    ui.vertical(|ui| {
+                        let content_width = width - GUTTER;
+                        ui.set_width(content_width);
+                        if let Some(picture) = &page.cover {
+                            show_picture(ui, &mut self.textures, id, picture, content_width, 185.0);
+                        }
+                        ui.horizontal(|ui| {
+                            draw_page_mark(ui);
+                            let cover_label = if page.cover.is_some() {
+                                "Ganti sampul"
+                            } else {
+                                "Tambah sampul"
+                            };
+                            if ui
+                                .add(egui::Button::new(cover_label).frame_when_inactive(false))
+                                .clicked()
+                                && let Some(result) = pick_picture()
+                            {
+                                match result {
+                                    Ok(picture) => {
+                                        page.cover = Some(picture);
+                                        self.textures.remove(&id);
+                                        changed = true;
+                                    }
+                                    Err(error) => self.notice = Some((true, format!("{error:#}"))),
+                                }
                             }
-                            Err(error) => self.notice = Some((true, format!("{error:#}"))),
-                        }
-                    }
-                    if page.cover.is_some() && ui.small_button("Hapus sampul").clicked() {
-                        page.cover = None;
-                        self.textures.remove(&id);
-                        changed = true;
-                    }
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("Hapus halaman").clicked() {
-                            self.pending = Some(Pending::DeletePage(id));
-                        }
+                            ui.menu_button("Opsi halaman", |ui| {
+                                if page.cover.is_some() && ui.button("Hapus sampul").clicked() {
+                                    page.cover = None;
+                                    self.textures.remove(&id);
+                                    changed = true;
+                                    ui.close();
+                                }
+                                if ui.button("Hapus halaman").clicked() {
+                                    self.pending = Some(Pending::DeletePage(id));
+                                    ui.close();
+                                }
+                            });
+                        });
                     });
                 });
-                let title = ui.add(
-                    egui::TextEdit::singleline(&mut page.title)
-                        .id(Id::new(("title", id)))
-                        .font(FontId::proportional(38.0))
-                        .frame(false)
-                        .hint_text("Tanpa judul")
-                        .desired_width(width),
-                );
-                changed |= title.changed();
-                if self.focus == Some(id) {
-                    title.request_focus();
-                    self.focus = None;
-                }
-                ui.add_space(3.0);
-                ui.separator();
-                ui.add_space(3.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(GUTTER - ui.spacing().item_spacing.x);
+                    let title = ui.add(
+                        egui::TextEdit::singleline(&mut page.title)
+                            .id(Id::new(("title", id)))
+                            .font(FontId::proportional(43.0))
+                            .margin(Margin::ZERO)
+                            .frame(false)
+                            .hint_text("Tanpa judul")
+                            .desired_width(width - GUTTER),
+                    );
+                    changed |= title.changed();
+                    if self.focus == Some(id) {
+                        title.request_focus();
+                        self.focus = None;
+                    }
+                });
+                ui.add_space(17.0);
                 let mut action = None;
                 let mut last = None;
                 let mut insert = None;
@@ -415,42 +465,34 @@ impl Editor {
                 if let Some(action) = action {
                     changed |= apply_action(page, action, &mut self.textures);
                 }
-                if let Some(position) = insert {
-                    let block = Block::new(BlockKind::Text, "");
+                if let Some((position, kind)) = insert {
+                    let block = Block::new(kind, "");
                     self.focus = Some(block.id);
                     page.blocks
                         .insert((position + 1).min(page.blocks.len()), block);
                     changed = true;
                 }
-                ui.add_space(6.0);
-                if ui
-                    .add(
-                        egui::Button::new(RichText::new("+  Tambah blok").strong().color(TEAL))
-                            .fill(MINT)
-                            .corner_radius(8),
-                    )
-                    .on_hover_text("Ctrl+/ untuk membuka pilihan blok")
-                    .clicked()
-                {
-                    self.add_open = !self.add_open;
-                }
-                if self.add_open {
-                    let mut new_kind = None;
-                    ui.horizontal_wrapped(|ui| {
-                        for kind in BlockKind::ALL {
-                            if ui.button(kind.to_string()).clicked() {
-                                new_kind = Some(kind);
-                            }
-                        }
-                    });
-                    if let Some(kind) = new_kind {
+                ui.add_space(8.0);
+                ui.horizontal(|ui| {
+                    ui.add_space(GUTTER - ui.spacing().item_spacing.x);
+                    let add = ui
+                        .add(
+                            egui::Button::new(RichText::new("+  Tambah blok").color(TEAL))
+                                .frame_when_inactive(false),
+                        )
+                        .on_hover_text("Ctrl+/ untuk membuka pilihan blok");
+                    let toggle = add.clicked() || std::mem::take(&mut self.add_open);
+                    if let Some(kind) = egui::Popup::menu(&add)
+                        .open_memory(toggle.then_some(egui::SetOpenCommand::Toggle))
+                        .show(|ui| choose_kind(ui, None))
+                        .and_then(|result| result.inner)
+                    {
                         let block = Block::new(kind, "");
                         self.focus = Some(block.id);
                         page.blocks.push(block);
-                        self.add_open = false;
                         changed = true;
                     }
-                }
+                });
                 if let Some(rect) = last
                     && self.focus.is_some()
                 {
@@ -578,7 +620,7 @@ impl eframe::App for Editor {
                 self.save();
             }
             if ctx.input_mut(|input| input.consume_key(egui::Modifiers::COMMAND, Key::Slash)) {
-                self.add_open = !self.add_open;
+                self.add_open = true;
             }
         }
         self.sidebar(ctx);
@@ -647,7 +689,7 @@ struct BlockEditor<'a> {
     focus: &'a mut Option<Uuid>,
     notice: &'a mut Option<(bool, String)>,
     action: &'a mut Option<BlockAction>,
-    insert: &'a mut Option<usize>,
+    insert: &'a mut Option<(usize, BlockKind)>,
 }
 
 impl BlockEditor<'_> {
@@ -655,168 +697,202 @@ impl BlockEditor<'_> {
         let mut changed = false;
         let fill = match block.kind {
             BlockKind::Callout => MINT,
-            BlockKind::Quote | BlockKind::Code => Color32::from_rgb(236, 239, 230),
-            _ => CARD,
+            BlockKind::Quote | BlockKind::Code => SIDEBAR,
+            _ => Color32::TRANSPARENT,
         };
-        let card = Frame::new()
-            .fill(fill)
-            .stroke(Stroke::new(1.0_f32, LINE))
-            .corner_radius(10)
-            .inner_margin(Margin::symmetric(10, 6))
-            .show(ui, |ui| {
-                ui.set_min_width(ui.available_width());
-                ui.horizontal(|ui| {
-                    let (grip, drag) =
-                        ui.allocate_exact_size(egui::vec2(16.0, 19.0), egui::Sense::drag());
-                    for y in [-4.0, 0.0, 4.0] {
-                        for x in [-2.0, 2.0] {
-                            ui.painter().circle_filled(
-                                grip.center() + egui::vec2(x, y),
-                                1.15,
-                                MUTED,
+        let card = ui
+            .push_id(block.id, |ui| {
+                ui.horizontal_top(|ui| {
+                    ui.vertical(|ui| {
+                        ui.set_width(GUTTER - 2.0 * ui.spacing().item_spacing.x);
+                        ui.horizontal(|ui| {
+                            ui.spacing_mut().item_spacing.x = 3.0;
+                            let add = ui
+                                .add_sized(
+                                    [17.0, 22.0],
+                                    egui::Button::new(RichText::new("+").color(MUTED))
+                                        .frame_when_inactive(false),
+                                )
+                                .on_hover_text("Sisipkan blok di bawah");
+                            if let Some(kind) = egui::Popup::menu(&add)
+                                .show(|ui| choose_kind(ui, None))
+                                .and_then(|result| result.inner)
+                            {
+                                *self.insert = Some((self.position, kind));
+                            }
+                            let (grip, drag) = ui.allocate_exact_size(
+                                egui::vec2(14.0, 22.0),
+                                egui::Sense::click_and_drag(),
                             );
-                        }
-                    }
-                    let drag = drag.on_hover_text("Tarik untuk memindah blok");
-                    drag.dnd_set_drag_payload(DragBlock(block.id));
-                    ui.menu_button(
-                        RichText::new(block.kind.to_string()).color(TEAL).size(12.0),
-                        |ui| {
-                            for kind in BlockKind::ALL {
-                                if ui
-                                    .selectable_label(block.kind == kind, kind.to_string())
-                                    .clicked()
-                                {
-                                    if kind != block.kind {
-                                        block.kind = kind;
-                                        if kind != BlockKind::Image {
-                                            block.image = None;
-                                            self.textures.remove(&block.id);
-                                        }
-                                        changed = true;
-                                    }
-                                    ui.close();
+                            if drag.hovered() {
+                                ui.painter().rect_filled(grip, 4, MINT);
+                            }
+                            for y in [-4.0, 0.0, 4.0] {
+                                for x in [-2.0, 2.0] {
+                                    ui.painter().circle_filled(
+                                        grip.center() + egui::vec2(x, y),
+                                        1.1,
+                                        MUTED,
+                                    );
                                 }
                             }
-                        },
-                    );
-                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
-                        if ui.small_button("×").on_hover_text("Hapus blok").clicked() {
-                            *self.action = Some(BlockAction::Delete(self.position));
-                        }
-                        if ui
-                            .add_enabled(
-                                self.position + 1 < self.count,
-                                egui::Button::new("Turun").small(),
-                            )
-                            .on_hover_text("Turunkan blok")
-                            .clicked()
-                        {
-                            *self.action = Some(BlockAction::Shift(self.position, 1));
-                        }
-                        if ui
-                            .add_enabled(self.position > 0, egui::Button::new("Naik").small())
-                            .on_hover_text("Naikkan blok")
-                            .clicked()
-                        {
-                            *self.action = Some(BlockAction::Shift(self.position, -1));
-                        }
+                            let drag =
+                                drag.on_hover_text("Klik untuk opsi blok, tarik untuk memindah");
+                            drag.dnd_set_drag_payload(DragBlock(block.id));
+                            egui::Popup::menu(&drag).show(|ui| {
+                                ui.set_min_width(154.0);
+                                if let Some(kind) = ui
+                                    .menu_button("Ubah jenis blok", |ui| {
+                                        choose_kind(ui, Some(block.kind))
+                                    })
+                                    .inner
+                                    .flatten()
+                                    && kind != block.kind
+                                {
+                                    block.kind = kind;
+                                    if kind != BlockKind::Image {
+                                        block.image = None;
+                                        self.textures.remove(&block.id);
+                                    }
+                                    changed = true;
+                                    ui.close();
+                                }
+                                if ui
+                                    .add_enabled(
+                                        self.position > 0,
+                                        egui::Button::new("Naikkan blok"),
+                                    )
+                                    .clicked()
+                                {
+                                    *self.action = Some(BlockAction::Shift(self.position, -1));
+                                    ui.close();
+                                }
+                                if ui
+                                    .add_enabled(
+                                        self.position + 1 < self.count,
+                                        egui::Button::new("Turunkan blok"),
+                                    )
+                                    .clicked()
+                                {
+                                    *self.action = Some(BlockAction::Shift(self.position, 1));
+                                    ui.close();
+                                }
+                                if ui.button("Hapus blok").clicked() {
+                                    *self.action = Some(BlockAction::Delete(self.position));
+                                    ui.close();
+                                }
+                            });
+                        });
                     });
-                });
-                if block.kind == BlockKind::Divider {
-                    ui.separator();
-                    return;
-                }
-                if block.kind == BlockKind::Image {
-                    if let Some(picture) = &block.image {
-                        show_picture(
-                            ui,
-                            self.textures,
-                            block.id,
-                            picture,
-                            ui.available_width(),
-                            320.0,
-                        );
-                    }
-                    if ui
-                        .small_button(if block.image.is_some() {
-                            "Ganti gambar"
+                    Frame::new()
+                        .fill(fill)
+                        .corner_radius(6)
+                        .inner_margin(if fill == Color32::TRANSPARENT {
+                            Margin::symmetric(0, 2)
                         } else {
-                            "Pilih gambar"
+                            Margin::symmetric(9, 6)
                         })
-                        .clicked()
-                        && let Some(result) = pick_picture()
-                    {
-                        match result {
-                            Ok(picture) => {
-                                block.image = Some(picture);
-                                self.textures.remove(&block.id);
-                                changed = true;
+                        .show(ui, |ui| {
+                            ui.set_min_width(ui.available_width());
+                            if block.kind == BlockKind::Divider {
+                                ui.separator();
+                                return;
                             }
-                            Err(error) => *self.notice = Some((true, format!("{error:#}"))),
-                        }
-                    }
-                }
-                ui.horizontal(|ui| {
-                    if block.kind == BlockKind::Todo {
-                        changed |= ui.checkbox(&mut block.checked, "").changed();
-                    } else if block.kind == BlockKind::Bullet {
-                        ui.label("•");
-                    } else if block.kind == BlockKind::Numbered {
-                        ui.label(format!("{}.", self.number));
-                    } else if block.kind == BlockKind::Toggle {
-                        let title = if block.checked { "Tampilkan" } else { "Lipat" };
-                        if ui.small_button(title).clicked() {
-                            block.checked = !block.checked;
-                            changed = true;
-                        }
-                        if block.checked {
-                            return;
-                        }
-                    }
-                    let font = match block.kind {
-                        BlockKind::Heading1 => FontId::proportional(29.0),
-                        BlockKind::Heading2 => FontId::proportional(23.0),
-                        BlockKind::Heading3 => FontId::proportional(19.0),
-                        BlockKind::Code => FontId::new(14.0, FontFamily::Monospace),
-                        _ => FontId::proportional(15.0),
-                    };
-                    let response = ui.add(
-                        egui::TextEdit::multiline(&mut block.text)
-                            .id(Id::new(("block", block.id)))
-                            .desired_rows(1)
-                            .desired_width(f32::INFINITY)
-                            .frame(false)
-                            .hint_text(if block.kind == BlockKind::Image {
-                                "Keterangan gambar"
-                            } else {
-                                "Tulis di sini…"
-                            })
-                            .font(font),
-                    );
-                    changed |= response.changed();
-                    if *self.focus == Some(block.id) {
-                        response.request_focus();
-                        *self.focus = None;
-                    }
-                    if response.has_focus()
-                        && ui.input_mut(|input| {
-                            input.consume_key(egui::Modifiers::COMMAND, Key::Enter)
-                        })
-                    {
-                        *self.insert = Some(self.position);
-                    }
-                });
-                if block.kind == BlockKind::Link {
-                    let url = block.text.trim();
-                    if (url.starts_with("https://") || url.starts_with("http://"))
-                        && !url.chars().any(char::is_whitespace)
-                    {
-                        ui.hyperlink_to("Buka di browser", url);
-                    }
-                }
+                            if block.kind == BlockKind::Image {
+                                if let Some(picture) = &block.image {
+                                    show_picture(
+                                        ui,
+                                        self.textures,
+                                        block.id,
+                                        picture,
+                                        ui.available_width(),
+                                        320.0,
+                                    );
+                                }
+                                if ui
+                                    .small_button(if block.image.is_some() {
+                                        "Ganti gambar"
+                                    } else {
+                                        "Pilih gambar"
+                                    })
+                                    .clicked()
+                                    && let Some(result) = pick_picture()
+                                {
+                                    match result {
+                                        Ok(picture) => {
+                                            block.image = Some(picture);
+                                            self.textures.remove(&block.id);
+                                            changed = true;
+                                        }
+                                        Err(error) => {
+                                            *self.notice = Some((true, format!("{error:#}")))
+                                        }
+                                    }
+                                }
+                            }
+                            ui.horizontal(|ui| {
+                                if block.kind == BlockKind::Todo {
+                                    changed |= ui.checkbox(&mut block.checked, "").changed();
+                                } else if block.kind == BlockKind::Bullet {
+                                    ui.label("•");
+                                } else if block.kind == BlockKind::Numbered {
+                                    ui.label(format!("{}.", self.number));
+                                } else if block.kind == BlockKind::Toggle {
+                                    let title = if block.checked { "Tampilkan" } else { "Lipat" };
+                                    if ui.small_button(title).clicked() {
+                                        block.checked = !block.checked;
+                                        changed = true;
+                                    }
+                                    if block.checked {
+                                        return;
+                                    }
+                                }
+                                let font = match block.kind {
+                                    BlockKind::Heading1 => FontId::proportional(29.0),
+                                    BlockKind::Heading2 => FontId::proportional(23.0),
+                                    BlockKind::Heading3 => FontId::proportional(19.0),
+                                    BlockKind::Code => FontId::new(14.0, FontFamily::Monospace),
+                                    _ => FontId::proportional(15.0),
+                                };
+                                let response = ui.add(
+                                    egui::TextEdit::multiline(&mut block.text)
+                                        .id(Id::new(("block", block.id)))
+                                        .desired_rows(1)
+                                        .desired_width(f32::INFINITY)
+                                        .frame(false)
+                                        .hint_text(if block.kind == BlockKind::Image {
+                                            "Keterangan gambar"
+                                        } else {
+                                            "Tulis di sini…"
+                                        })
+                                        .font(font),
+                                );
+                                changed |= response.changed();
+                                if *self.focus == Some(block.id) {
+                                    response.request_focus();
+                                    *self.focus = None;
+                                }
+                                if response.has_focus()
+                                    && ui.input_mut(|input| {
+                                        input.consume_key(egui::Modifiers::COMMAND, Key::Enter)
+                                    })
+                                {
+                                    *self.insert = Some((self.position, BlockKind::Text));
+                                }
+                            });
+                            if block.kind == BlockKind::Link {
+                                let url = block.text.trim();
+                                if (url.starts_with("https://") || url.starts_with("http://"))
+                                    && !url.chars().any(char::is_whitespace)
+                                {
+                                    ui.hyperlink_to("Buka di browser", url);
+                                }
+                            }
+                        });
+                })
+                .response
             })
-            .response;
+            .inner;
         let drop = ui.interact(card.rect, card.id.with("drop"), egui::Sense::hover());
         if let Some(payload) = drop.dnd_hover_payload::<DragBlock>()
             && payload.0 != block.id
@@ -915,43 +991,29 @@ fn show_picture(
     }
 }
 
-fn draw_banner(ui: &mut Ui, width: f32) {
-    use egui::{Pos2, pos2};
-    let (rect, _) = ui.allocate_exact_size(Vec2::new(width, 116.0), egui::Sense::hover());
+fn choose_kind(ui: &mut Ui, current: Option<BlockKind>) -> Option<BlockKind> {
+    ui.set_min_width(154.0);
+    for kind in BlockKind::ALL {
+        if ui
+            .selectable_label(current == Some(kind), kind.to_string())
+            .clicked()
+        {
+            ui.close();
+            return Some(kind);
+        }
+    }
+    None
+}
+
+fn draw_page_mark(ui: &mut Ui) {
+    let (rect, _) = ui.allocate_exact_size(egui::vec2(46.0, 46.0), egui::Sense::hover());
     let painter = ui.painter_at(rect);
-    painter.rect_filled(rect, 13, FOREST);
-    let points = |coords: &[(f32, f32)]| -> Vec<Pos2> {
-        coords
-            .iter()
-            .map(|(x, y)| {
-                pos2(
-                    rect.left() + rect.width() * x,
-                    rect.top() + rect.height() * y,
-                )
-            })
-            .collect()
-    };
-    painter.add(egui::Shape::convex_polygon(
-        points(&[(0.10, 0.92), (0.38, 0.36), (0.65, 0.92)]),
-        Color32::from_rgb(44, 79, 65),
-        Stroke::NONE,
-    ));
-    painter.add(egui::Shape::convex_polygon(
-        points(&[(0.31, 0.92), (0.72, 0.33), (0.89, 0.42), (0.98, 0.92)]),
-        Color32::from_rgb(57, 101, 81),
-        Stroke::NONE,
-    ));
-    painter.circle_filled(
-        pos2(rect.right() - 95.0, rect.top() + 32.0),
-        13.0,
-        Color32::from_rgb(224, 189, 130),
-    );
-    for row in [0.19, 0.28] {
-        painter.hline(
-            rect.left() + 22.0..=rect.left() + 75.0,
-            rect.top() + rect.height() * row,
-            Stroke::new(1.0_f32, Color32::from_rgb(108, 150, 127)),
-        );
+    painter.rect_filled(rect, 12, MINT);
+    let stroke = Stroke::new(1.5_f32, TEAL);
+    let sheet = egui::Rect::from_center_size(rect.center(), egui::vec2(18.0, 23.0));
+    painter.rect_stroke(sheet, 3, stroke, egui::StrokeKind::Inside);
+    for y in [sheet.top() + 7.0, sheet.top() + 12.0, sheet.top() + 17.0] {
+        painter.hline(sheet.left() + 4.0..=sheet.right() - 4.0, y, stroke);
     }
 }
 

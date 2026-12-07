@@ -20,13 +20,13 @@ Satu EXE cukup untuk menjalankan aplikasi di Windows 10/11 x64. Setelah Anda mem
 ## Menulis dan menyimpan
 
 - **Halaman** dapat dicari berdasarkan judul dan isi. Tambahkan sampul PNG atau JPEG untuk membedakan halaman.
-- **Blok** mencakup teks, tiga tingkat judul, daftar poin dan bernomor, daftar tugas, kutipan, sorotan, teks lipat, kode, tautan, gambar, dan pemisah. Klik nama jenis blok untuk mengubahnya.
-- **Susun ulang** dengan menarik pegangan blok atau memakai tombol panah. Tekan `Ctrl+/` untuk membuka pemilih blok atau `Ctrl+Enter` untuk menambah blok di bawah blok teks yang aktif.
+- **Blok** mencakup teks, tiga tingkat judul, daftar poin dan bernomor, daftar tugas, kutipan, sorotan, teks lipat, kode, tautan, gambar, dan pemisah. Klik pegangan titik di kiri blok, lalu pilih **Ubah jenis blok**. Tombol **+** di sampingnya menyisipkan blok baru.
+- **Susun ulang** dengan menarik pegangan blok atau memilih **Naikkan blok** dan **Turunkan blok** dari menu pegangan. Tekan `Ctrl+/` untuk membuka pemilih blok atau `Ctrl+Enter` untuk menambah blok di bawah blok teks yang aktif.
 - **Simpan** berlangsung otomatis setelah jeda singkat saat mengetik. `Ctrl+S` menyimpan langsung. Jika jendela lain sudah menyimpan revisi baru, aplikasi mencegah penimpaan dan menawarkan kesempatan mengekspor perubahan Anda.
 
 ## Cadangkan dan pulihkan
 
-Pilih **Ekspor ZIP** untuk membuat salinan seluruh ruang kerja, termasuk gambar. Gunakan nama baru untuk setiap cadangan. Pilih **Impor ZIP** untuk menambahkan halaman dari cadangan atau mengganti seluruh ruang kerja setelah konfirmasi.
+Pada menu **Cadangan ZIP**, pilih **Ekspor ZIP** untuk membuat salinan seluruh ruang kerja, termasuk gambar. Gunakan nama baru untuk setiap cadangan. Pilih **Impor ZIP** untuk menambahkan halaman dari cadangan atau mengganti seluruh ruang kerja setelah konfirmasi.
 
 Format ZIP berisi satu `workspace.json` berversi. Aplikasi memvalidasi isi dan ukurannya sebelum menyimpan perubahan ke SQLite. Batas data JSON ruang kerja adalah 64 MiB. Setiap gambar dibatasi 8 MiB dan 4096 piksel per sisi. Cadangan ZIP tidak dienkripsi. Siapa pun yang memiliki file cadangan dapat membaca isinya.
 

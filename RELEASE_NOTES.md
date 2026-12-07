@@ -6,7 +6,13 @@ VitoNotion adalah editor catatan desktop berbahasa Indonesia yang berjalan secar
 2. Letakkan file di folder yang bisa Anda tulisi, lalu jalankan.
 3. Gunakan menu cadangan dan pemulihan untuk menyimpan atau memindahkan ruang kerja lewat ZIP.
 
-### Isi rilis
+### Yang baru di v0.1.1
+
+- Sidebar terang menampilkan daftar halaman dan pencarian, dengan tombol halaman baru di bawah.
+- Ruang dokumen terpusat menampilkan blok sebagai bagian dari halaman. Tombol sisipkan dan menu blok berada di sisi kiri setiap blok.
+- Ekspor dan impor tersedia melalui menu **Cadangan ZIP** di bilah atas.
+
+### Isi aplikasi
 
 - Buat halaman dan susun kontennya dengan editor blok.
 - Simpan ruang kerja ke SQLite lokal.
