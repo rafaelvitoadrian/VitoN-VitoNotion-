@@ -1,0 +1,75 @@
+name: Windows Release
+
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    name: Build and publish the Windows executable
+    runs-on: windows-latest
+    timeout-minutes: 35
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Install the Rust toolchain
+        run: rustup toolchain install stable --no-self-update --profile minimal --target x86_64-pc-windows-msvc
+      - name: Test the release target
+        run: cargo +stable test --locked --target x86_64-pc-windows-msvc
+      - name: Build the portable executable
+        run: cargo +stable build --locked --release --target x86_64-pc-windows-msvc
+      - name: Check tag and test the executable
+        shell: pwsh
+        run: |
+          $metadata = cargo +stable metadata --locked --no-deps --format-version 1 | ConvertFrom-Json
+          if ($LASTEXITCODE -ne 0) { throw 'Could not read Cargo metadata.' }
+          $package = $metadata.packages | Where-Object name -eq 'vitonotion'
+          if ($env:GITHUB_REF_NAME -ne "v$($package.version)") {
+            throw "Tag $env:GITHUB_REF_NAME does not match Cargo package version $($package.version)."
+          }
+
+          $binary = Join-Path $PWD 'target/x86_64-pc-windows-msvc/release/vitonotion.exe'
+          $database = Join-Path $env:RUNNER_TEMP 'vitonotion-smoke.sqlite3'
+          $arguments = '--check-workspace "' + $database + '"'
+          $process = Start-Process -FilePath $binary -ArgumentList $arguments -PassThru
+          if (!$process.WaitForExit(30000)) {
+            Stop-Process -InputObject $process
+            throw 'Portable workspace smoke test timed out.'
+          }
+          if ($process.ExitCode -ne 0 -or !(Test-Path -LiteralPath $database -PathType Leaf)) {
+            throw "Portable workspace smoke test failed (exit $($process.ExitCode))."
+          }
+      - name: Check Windows imports
+        shell: pwsh
+        run: |
+          $vswhere = Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+          $visualStudio = & $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (!$visualStudio) { throw 'Could not locate MSVC tooling.' }
+          $dumpbin = Get-ChildItem "$visualStudio/VC/Tools/MSVC/*/bin/Hostx64/x64/dumpbin.exe" |
+            Sort-Object FullName -Descending | Select-Object -First 1
+          if (!$dumpbin) { throw 'Could not locate dumpbin.exe.' }
+          $imports = & $dumpbin.FullName /dependents 'target/x86_64-pc-windows-msvc/release/vitonotion.exe'
+          if ($LASTEXITCODE -ne 0) { throw 'Could not inspect executable imports.' }
+          $imports | Write-Output
+          if ($imports -match '\b(?:VCRUNTIME|MSVCP|CONCRT|UCRTBASE|API-MS-WIN-CRT)[\w-]*\.DLL\b') {
+            throw 'The executable has a direct dynamic Visual C++ runtime dependency.'
+          }
+      - name: Stage executable and checksum
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path dist | Out-Null
+          $asset = 'VitoNotion-windows-x64.exe'
+          Copy-Item 'target/x86_64-pc-windows-msvc/release/vitonotion.exe' "dist/$asset"
+          $hash = (Get-FileHash "dist/$asset" -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$hash  $asset" | Set-Content "dist/$asset.sha256" -Encoding ascii
+      - name: Publish the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" 'dist/VitoNotion-windows-x64.exe' 'dist/VitoNotion-windows-x64.exe.sha256' --verify-tag --title "VitoNotion $env:GITHUB_REF_NAME" --notes-file RELEASE_NOTES.md
